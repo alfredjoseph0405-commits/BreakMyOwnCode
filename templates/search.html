@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>CyberSec Monopoly</title>
+    <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+
+    <div class="container">
+        <h1>CyberSec Monopoly</h1>
+
+        <h2>GET Search</h2>
+
+	<form action="/search" method="get">
+	    <input type="text" name="name" placeholder="Search using GET">
+	    <button type="submit">GET Search</button>
+	</form>
+
+	<h2>POST Search</h2>
+
+	<form action="/search" method="post">
+	    <input type="text" name="name" placeholder="Search using POST">
+	    <button type="submit">POST Search</button>
+	</form>
+
+	<h2>Search Results</h2>
+	<p>You searched for: {{ name }}</p>
+    </div>
+
+</body>
+</html>

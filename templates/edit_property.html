@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Edit Property</title>
+    <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+
+<div class="container">
+    <h1>Edit Property</h1>
+
+    <form action="/properties/{{ property['id'] }}/edit" method="post">
+
+        <input
+            type="text"
+            name="name"
+            value="{{ property['name'] }}"
+            required
+        >
+
+        <input
+            type="text"
+            name="location"
+            value="{{ property['location'] }}"
+            required
+        >
+
+        <input
+            type="number"
+            name="price"
+            value="{{ property['price'] }}"
+            required
+        >
+
+        <button type="submit">Save Changes</button>
+
+    </form>
+</div>
+
+</body>
+</html>

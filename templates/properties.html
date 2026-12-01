@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Property Listings</title>
+    <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+
+<div class="container">
+    <h2>Add a Property</h2>
+
+    <form action="/properties" method="post">
+        <input type="text" name="name" placeholder="Property name" required>
+        <input type="text" name="location" placeholder="Location" required> 
+        <input type="number" name="price" placeholder="Price" required><br>
+        <button type="submit">Create Property</button>
+    </form>
+
+    <h1>Property Listings</h1>
+
+    {% for property in properties %}
+        <div>
+            <h2>{{ property["name"] }}</h2>
+            <p>Location: {{ property["location"] }}</p>
+            <p>Price: ${{ property["price"] }}</p>
+            <p>Property ID: {{ property["id"] }}</p>
+	    <a href="/properties/{{ property['id'] }}/edit">Edit Property</a>
+	    <form action="/properties/{{ property['id'] }}/delete" method="post">
+    	        <button type="submit">Delete Property</button>
+	    </form>
+        </div>
+    {% else %}
+        <p>No properties found.</p>
+    {% endfor %}
+
+</div>
+
+</body>
+</html>
