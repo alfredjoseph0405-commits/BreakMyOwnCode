@@ -1,15 +1,80 @@
 from auth import hash_password, verify_password, generate_session_token, hash_session_token
-from fastapi import FastAPI, Request, Form, HTTPException
+from fastapi import FastAPI, Request, Form, HTTPException, Depends
 from fastapi.responses import RedirectResponse, HTMLResponse
 from fastapi.templating import Jinja2Templates
 from fastapi.staticfiles import StaticFiles
 from database import get_all_properties, get_connection
+from datetime import datetime, timedelta, timezone
 import sqlite3
 
 app = FastAPI()
 app.mount("/static", StaticFiles(directory="static"), name="static")
 
 templates = Jinja2Templates(directory="templates")
+
+def get_current_user(request: Request):
+    # 1. Read the session cookie
+    token = request.cookies.get("session")
+
+    if not token:
+        raise HTTPException(
+            status_code=401,
+            detail="Not authenticated"
+        )
+
+    # 2. Hash the received token
+    token_hash = hash_session_token(token)
+
+    # 3. Find the session in the database
+    connection = get_connection()
+
+    session = connection.execute(
+        """
+        SELECT * FROM sessions
+        WHERE token_hash = ?
+        """,
+        (token_hash,)
+    ).fetchone()
+
+    if session is None:
+        connection.close()
+        raise HTTPException(
+            status_code=401,
+            detail="Invalid session"
+        )
+
+    # 4. Check whether the session has expired
+    expires_at = datetime.fromisoformat(session["expires_at"])
+
+    if expires_at <= datetime.now(timezone.utc):
+        connection.close()
+        raise HTTPException(
+            status_code=401,
+            detail="Session expired"
+        )
+
+    # 5. Find the user associated with this session
+    user = connection.execute(
+        """
+        SELECT id, username, role
+        FROM users
+        WHERE id = ?
+        """,
+        (session["user_id"],)
+    ).fetchone()
+
+    connection.close()
+
+    if user is None:
+        raise HTTPException(
+            status_code=401,
+            detail="User no longer exists"
+        )
+
+    # 6. Return authenticated user
+    return user
+
+
 
 @app.get("/")
 def home():
@@ -35,7 +100,7 @@ def search_post(request: Request, name: str = Form(...)):
     )
 
 @app.get("/properties")
-def list_properties(request: Request):
+def list_properties(request: Request, user = Depends(get_current_user)):
     properties = get_all_properties()
 
     return templates.TemplateResponse(
@@ -46,6 +111,7 @@ def list_properties(request: Request):
 
 @app.post("/properties")
 def create_property(
+    user = Depends(get_current_user),
     name: str = Form(...),
     location: str = Form(...),
     price: int = Form(...)
@@ -63,7 +129,7 @@ def create_property(
     return RedirectResponse("/properties", status_code=303)
 
 @app.get("/properties/{property_id}/edit")
-def edit_property(request: Request, property_id: int):
+def edit_property(request: Request, property_id: int, user = Depends(get_current_user)):
     connection = get_connection()
 
     property = connection.execute(
@@ -87,7 +153,8 @@ def update_property(
     property_id: int,
     name: str = Form(...),
     location: str = Form(...),
-    price: int = Form(...)
+    price: int = Form(...),
+    user = Depends(get_current_user)
 ):
     connection = get_connection()
 
@@ -109,7 +176,7 @@ def update_property(
     return RedirectResponse("/properties", status_code=303)
 
 @app.post("/properties/{property_id}/delete")
-def delete_property(property_id: int):
+def delete_property(property_id: int, user = Depends(get_current_user)):
 
     connection = get_connection()
 
@@ -212,5 +279,79 @@ def login(
             name="login.html",
             context={"error": "Invalid username or password"}
         )
+    #Generate a new session token
+    session_token = generate_session_token()
 
-    return {"message": "Login successful"}
+    # Store only its hash in the database
+    token_hash = hash_session_token(session_token)
+
+    # Session expires after one hour
+    expires_at = datetime.now(timezone.utc) + timedelta(hours=1)
+
+    connection = get_connection()
+
+    connection.execute(
+        """
+        INSERT INTO sessions (token_hash, user_id, expires_at)
+        VALUES (?, ?, ?)
+        """,
+        (token_hash, user["id"], expires_at.isoformat())
+    )
+
+    connection.commit()
+    connection.close()
+
+    # Redirect after successful login
+    response = RedirectResponse(
+        url="/properties",
+        status_code=303
+    )
+
+    # Give the browser the original token
+    response.set_cookie(
+        key="session",
+        value=session_token,
+        httponly=True,
+        secure=False,
+        samesite="lax",
+        max_age=3600,
+        path="/"
+    )
+
+    return response
+
+
+
+@app.post("/logout")
+def logout(request: Request):
+
+    # 1. Read the session cookie
+    token = request.cookies.get("session")
+
+    if token:
+        # 2. Hash the token
+        token_hash = hash_session_token(token)
+
+        # 3. Delete the matching session from SQLite
+        connection = get_connection()
+
+        connection.execute(
+            "DELETE FROM sessions WHERE token_hash = ?",
+            (token_hash,)
+        )
+
+        connection.commit()
+        connection.close()
+
+    # 4. Redirect to login and remove browser cookie
+    response = RedirectResponse(
+        url="/login",
+        status_code=303
+    )
+
+    response.delete_cookie(
+        key="session",
+        path="/"
+    )
+
+    return response
