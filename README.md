@@ -21,6 +21,23 @@ Pretty much everything here follows the exact same cycle:
 
 Every time I manage to build something, break it, or finally make sense of what happened, I dump my notes and code here before I forget it all the next morning.
 
+## Learning & Attack Documentation
+
+Every meaningful attack and investigation is documented in `learnings.txt`.
+
+Each entry records:
+- What I was testing and why
+- How I did whatever I did
+- What happened and what I observed
+- Evidence collected (logs, HTTP requests, PCAPs, database artifacts, etc.)
+- What I learned
+- How I fixed the issue and verified the fix
+
+Commits become my logs of suffering ig each commit is a stage of learning or experimentation of the bug that bugged me (pun attempted :D)
+
+The goal isn't just to make vulnerabilities work. It's to understand how they happen, how they leave traces, and how to investigate and prevent them.
+
+
 ## The Game Plan (Subject to Total Chaos)
 
 | Stage | What I'm Trying to Survive |
