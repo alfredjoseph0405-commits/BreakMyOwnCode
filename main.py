@@ -311,7 +311,7 @@ def login(
     response.set_cookie(
         key="session",
         value=session_token,
-        httponly=False,
+        httponly=True,
         secure=False,
         samesite="lax",
         max_age=3600,

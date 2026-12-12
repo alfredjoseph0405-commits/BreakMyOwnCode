@@ -1,10 +1,10 @@
-# Experiment 001 — HttpOnly: Why the Hell Can JavaScript Read My Session?
+# Experiment 002 — Secure: Why the Hell Is My Session Token Travelling in Plaintext?
 
 ## What was I trying to find out?
 
-I kept seeing this HttpOnly attribute while implementing sessions. Since it was there for a reason, naturally I had to find out what happens when I remove it.
+After experimenting with HttpOnly, I moved on to the Secure attribute.
 
-The question was simple: Can JavaScript actually get hold of my session cookie?
+The question was simple: What happens when session cookies are sent over an unencrypted HTTP connection?
 
 ## The Setup
 
@@ -16,60 +16,44 @@ My application was issuing session cookies with:
 - Max-Age: 3600 seconds
 - Path: /
 
-First, I opened DevTools and ran:
-
-`document.cookie`
-
-Nothing. Just an empty string.
-
-But the cookie was sitting right there in Application → Cookies. Interesting.
+The application was accessed from Kali using HTTP. No HTTPS.
 
 ## Time to Break Something
 
-I changed `httponly=True` to `httponly=False`.
+I started capturing traffic on Kali using tcpdump:
 
-Logged out, logged back in, opened the console and ran the same command again.
+```bash
+sudo tcpdump -i eth0 -nn -s 0 \
+-w ~/secure_cookie_experiment.pcap \
+'host 10.0.2.5 and tcp port 80'
+```
 
-And boom. There was my session cookie.
+I logged in, accessed `/properties`, stopped the capture and opened the PCAP in Wireshark.
 
-Apparently, JavaScript was perfectly capable of reading it. I had just been telling the browser not to allow it.
+After applying the `http` filter, I followed the TCP stream.
+
+And boom. My session cookie was sitting right inside the HTTP request.
 
 ## What Actually Happened?
 
-HttpOnly tells the browser not to expose the cookie through JavaScript APIs such as `document.cookie`.
+Well, I said no Secure, and thus the token was transmitted as is. No encryption, no decoding or anything. Just plaintext sitting in the HTTP header.
 
-It doesn't stop the browser from attaching that cookie to HTTP requests.
-
-With HttpOnly disabled, JavaScript executing in the application's origin can read the session token.
-
-Now imagine an attacker finding an XSS vulnerability in this application. They could potentially execute JavaScript in the victim's browser, steal the session token and use it to impersonate the victim.
-
-**Important:** I manually executed JavaScript through DevTools. I haven't exploited an actual XSS vulnerability or performed a session hijack yet. That's a separate experiment.
-
-Also, HttpOnly doesn't magically stop XSS. Malicious JavaScript could still perform authenticated actions through the victim's browser, even if it cannot read the cookie directly.
+**Secure prevents the browser from sending cookies over ordinary HTTP. It does not itself encrypt traffic. That's HTTPS/TLS's job.**
 
 ## Evidence — The Crime Scene
 
-- `evidence/js_session_visible.png` — JavaScript can see the session cookie.
-- `evidence/session_in_storage.png` — The cookie sitting in browser storage.
+- `evidence/secure_cookie.png` — Wireshark Follow TCP Stream showing the session cookie transmitted over HTTP. Session token redacted.
 
 ## Current State
 
-HttpOnly is deliberately disabled.
-
-The application is now in its intentionally vulnerable state. I'm keeping it this way for further experiments.
+The experiment was performed with `Secure=False`.
 
 ## What I Learned
 
-HttpOnly prevents JavaScript from accessing the session cookie through non-HTTP APIs like document.cookie. So if an attacker manages to exploit an XSS vulnerability, they can't directly grab the session cookie this way (assuming HttpOnly is enabled).
+Without the Secure attribute, session cookies can travel over unencrypted HTTP connections, so it's practically like handing your sensitive files to an attacker yourself.
 
-Disable it, though, and suddenly JavaScript gets a peek at the keys to the kingdom. That's one possible route to session hijacking.
+HttpOnly protects against direct JavaScript access. Secure protects against cookie transmission over HTTP.
 
-**HttpOnly misconfiguration is one way to make session hijacking possible, not the only way**. Setting it to True doesn't magically turn the application into Fort Knox. It just closes one particular door.
+One less hole in the armour. Plenty more to break.
 
-One less hole in the armour. The castle is still very much under construction.
-
-
-Next up: Investigate the Secure attribute and find out what happens when session cookies travel over an unencrypted connection.
-
-One less mysterious checkbox. Plenty more to break.
+Next up: Testing Secure=True and seeing what happens when the browser tries to send the cookie over HTTP.
