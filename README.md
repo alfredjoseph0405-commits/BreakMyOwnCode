@@ -23,7 +23,7 @@ Every time I manage to build something, break it, or finally make sense of what 
 
 ## Learning & Attack Documentation
 
-Every meaningful attack and investigation is documented in `learnings.txt`.
+Every meaningful attack and investigation is documented in `learnings.md`.
 
 Each entry records:
 - What I was testing and why
