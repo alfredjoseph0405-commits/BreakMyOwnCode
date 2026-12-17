@@ -312,7 +312,7 @@ def login(
         key="session",
         value=session_token,
         httponly=True,
-        secure=False,
+        secure=True,
         samesite="lax",
         max_age=3600,
         path="/"
